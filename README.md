@@ -32,6 +32,103 @@ or add to `Packages/manifest.json`:
 The package is active as soon as it is installed. Open the project and build for Android **once with
 internet access**: that fills both mirrors. From then on, Android builds work offline.
 
+## Ready-to-copy instructions for AI coding agents
+
+Copy the block below into the chat of an AI coding agent (Claude Code, Codex, Cursor, Copilot and
+similar) that works in your Unity project. It contains everything the agent needs to add the package,
+adapt the project and verify the result.
+
+````text
+Task: add offline Android build support to this Unity project with the UPM package
+"com.mahdiirannezhad.offlinebuild" (Offline Build Support).
+Repository and full documentation: https://github.com/MahdiIranNezhad/unity-offline-build
+
+What the package does
+- Keeps a local Maven mirror of Gradle's dependency cache and a local mirror of the project's Unity
+  Package Manager packages (bare git mirrors + a copy of Unity's registry cache).
+- Refreshes both mirrors whenever the machine is online: once per Editor session in the background,
+  before each online Android build, and after each successful online Android build.
+- Online Android builds are unchanged. Offline Android builds get a marked block
+  ("// Offline Build Support Start" ... "// Offline Build Support End") appended to the settings.gradle
+  that Unity generates for that build: Gradle offline mode, remote repositories replaced by the mirror.
+  The project's Assets/Plugins/Android/*.gradle templates are never modified.
+- Requirements: Unity 2022.3 or Unity 6, Android build support, git on PATH. Android only.
+
+Steps
+1. Inspect the project first: ProjectSettings/ProjectVersion.txt (Unity version), Packages/manifest.json,
+   Packages/packages-lock.json, Assets/Plugins/Android/*.gradle, and every Editor script that builds the
+   player or calls UnityEditor.PackageManager.Client.Add / Client.Remove. Report what you find before
+   changing anything. Do not modify unrelated files.
+
+2. Add the dependency to Packages/manifest.json (keep the existing entries and formatting):
+       "com.mahdiirannezhad.offlinebuild": "https://github.com/MahdiIranNezhad/unity-offline-build.git#v1.0.0"
+   The package depends on com.unity.nuget.newtonsoft-json 3.2.1; Unity resolves it automatically.
+   Optionally add "com.mahdiirannezhad.offlinebuild" to the "testables" array to run its tests.
+
+3. Packages added during a build: in every Editor build script that adds a git package with
+   Client.Add(url), replace that call with the package API, which uses the remote URL online and the
+   local mirror offline:
+       using OfflineBuildSupport;
+       bool added = OfflinePackages.AddPackage(url);   // synchronous, returns true on success
+   Keep Client.Remove calls as they are (removing works offline). Then add every such URL to
+   Project Settings > Offline Build Support > Extra Packages (stored in
+   ProjectSettings/OfflineBuildSettings.asset, field "extraPackages"), so the mirror contains those
+   packages before the first offline build. Do not change git URLs that are already in manifest.json;
+   they are mirrored automatically.
+
+4. Settings (ProjectSettings/OfflineBuildSettings.asset, created on first save; defaults work for most
+   projects): enabled = true; networkMode = Auto (Auto probes probeHosts on port 443, default
+   dl.google.com, or the HTTPS_PROXY host); mavenMirrorPath / packageMirrorPath empty =
+   ~/.unity-offline-build/maven and ~/.unity-offline-build/upm; refreshOnEditorLoad = true;
+   refreshBeforeBuild = true. Commit this settings file with the project.
+   Environment variables override them (useful on CI and build servers):
+       UNITY_OFFLINE_BUILD_NETWORK = auto | online | offline
+       UNITY_OFFLINE_BUILD_MAVEN_MIRROR = <folder>
+       UNITY_OFFLINE_BUILD_UPM_MIRROR = <folder>
+   GRADLE_USER_HOME and UPM_CACHE_ROOT are honoured.
+
+5. Version control: never commit a Packages/manifest.json or packages-lock.json that contains a
+   "git+file://" URL pointing into the package mirror; such URLs appear only after an offline build
+   added a package, and the package switches them back to the remote URL the next time the Editor opens
+   online (or via Tools > Offline Build Support > Restore Remote Package URLs). Do not commit the mirror
+   folders; they live outside the project.
+
+6. Verify (run Unity in batch mode; do not close an Editor the user has open on this project):
+   a. Compile and run the package tests:
+          Unity -batchmode -projectPath <project> -runTests -testPlatform EditMode
+                -assemblyNames OfflineBuildSupport.Editor.Tests -testResults results.xml
+   b. Fill the mirrors with internet access: run the project's normal Android build once. That build
+      downloads the Gradle dependencies and fills both mirrors. (To refresh only, without building:
+          Unity -batchmode -quit -projectPath <project>
+                -executeMethod OfflineBuildSupport.OfflineBuildRefresher.RefreshNow
+      This refreshes the package mirror and copies whatever Gradle's cache already holds.)
+      Expect "[Offline Build Support] Package mirror: ..." in the Editor log and files under
+      ~/.unity-offline-build/maven.
+   c. Prove an offline build without disconnecting the machine: run the normal Android build with
+          UNITY_OFFLINE_BUILD_NETWORK=offline
+      (optionally also HTTPS_PROXY=http://127.0.0.1:9 and HTTP_PROXY=http://127.0.0.1:9 to block
+      network access, and GRADLE_USER_HOME=<empty folder> to prove the mirror alone is enough).
+      Expect "[Offline Build Support] Offline Android build: Gradle resolves from the local Maven
+      mirror ..." in the Editor log, the marked block in Library/Bee/Android/Prj/<backend>/Gradle/
+      settings.gradle, and a successful build. An online build must not contain that block.
+   d. If Library has to be rebuilt offline (deleted Library or a new machine with a copied mirror),
+      start Unity through the launcher in the package's Tools~ folder
+      (Library/PackageCache/com.mahdiirannezhad.offlinebuild@<hash>/Tools~):
+          Windows:      powershell -ExecutionPolicy Bypass -File Start-UnityOffline.ps1 -ProjectPath <project> [Unity arguments]
+          macOS/Linux:  ./start-unity-offline.sh --project <project> [Unity arguments]
+
+7. Report back: the files you changed, every Client.Add call you replaced, the URLs you added to
+   Extra Packages, and which verification steps ran with their results (and which did not run).
+
+Known limits (tell the user, do not try to work around them)
+- One online build or Editor session is needed before offline builds, and again after adding or
+  upgrading an Android library or a package (including dependencies of packages added during a build).
+- Unity's license is not affected: Unity Personal must still go online periodically (about every 30 days).
+- Repositories that a custom baseProjectTemplate.gradle declares under allprojects/buildscript are
+  resolved offline from Gradle's own cache, not from the mirror.
+- iOS (CocoaPods) is not covered.
+````
+
 ## How it works
 
 ### Gradle (Maven) mirror
