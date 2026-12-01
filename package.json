@@ -1,0 +1,26 @@
+{
+  "name": "com.mahdiirannezhad.offlinebuild",
+  "version": "1.0.0",
+  "displayName": "Offline Build Support",
+  "description": "Build Android players without internet access. Keeps local mirrors of the Gradle (Maven) dependencies and the Unity Package Manager packages of a project, refreshes them whenever the machine is online, and switches Android builds to those mirrors when it is offline. Online builds are left unchanged.",
+  "unity": "2022.3",
+  "documentationUrl": "https://github.com/MahdiIranNezhad/unity-offline-build#readme",
+  "changelogUrl": "https://github.com/MahdiIranNezhad/unity-offline-build/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/MahdiIranNezhad/unity-offline-build/blob/main/LICENSE.md",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "keywords": [
+    "offline",
+    "android",
+    "gradle",
+    "maven",
+    "mirror",
+    "build",
+    "package-manager"
+  ],
+  "author": {
+    "name": "MahdiIranNezhad",
+    "url": "https://github.com/MahdiIranNezhad"
+  }
+}
