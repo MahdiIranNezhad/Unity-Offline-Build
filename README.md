@@ -155,7 +155,10 @@ repositories.
   licensing; connect at least once in that period, or use a license type that supports offline
   activation (for example a Build Server or a serial-based license).
 - **New dependencies need one online build.** A new Android library or package version is only in the
-  mirrors after an online build (or Editor session) has downloaded it.
+  mirrors after an online build (or Editor session) has downloaded it. This includes the dependencies
+  of a package that is added during a build: a registry dependency that this machine never downloaded
+  cannot be installed offline. Add such a package once online (it can be removed again afterwards)
+  so that Unity's cache and the mirror contain its dependencies.
 - **Repositories declared in build files.** The offline block handles repositories declared in
   `settings.gradle` (the Unity 2022.3 and Unity 6 default). Repositories that a custom
   `baseProjectTemplate.gradle` declares under `allprojects` or `buildscript` are still resolved by
